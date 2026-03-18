@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  revokedAt DateTime? @map("revoked_at")
+
+  urls   ShortUrl[]
+  clicks Click[]
+
+  @@index([key])
+  @@map("api_keys")
+}
+
+model ShortUrl {
+  id          String   @id @default(cuid())
+  shortCode   String   @unique @map("short_code")
+  originalUrl String   @map("original_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  expiresAt   DateTime? @map("expires_at")
+  maxClicks   Int?     @map("max_clicks")
+  clickCount  Int      @default(0) @map("click_count")
+
+  apiKeyId String @map("api_key_id")
+  apiKey   ApiKey @relation(fields: [apiKeyId], references: [id])
+
+  clicks     Click[]
+  dailyStats DailyStats[]
+
+  @@index([shortCode])
+  @@index([apiKeyId])
+  @@map("short_urls")
+}
+
+model Click {
+  id        String   @id @default(cuid())
+  timestamp DateTime @default(now())
+  ip        String?
+  userAgent String?  @map("user_agent")
+  referer   String?
+  country   String?
+  device    String?
+  browser   String?
+
+  urlId    String   @map("url_id")
+  url      ShortUrl @relation(fields: [urlId], references: [id], onDelete: Cascade)
+
+  apiKeyId String @map("api_key_id")
+  apiKey   ApiKey @relation(fields: [apiKeyId], references: [id])
+
+  processed Boolean @default(false)
+
+  @@index([urlId, timestamp])
+  @@index([processed])
+  @@map("clicks")
+}
+
+model DailyStats {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  clickCount  Int      @default(0) @map("click_count")
+  uniqueIps   Int      @default(0) @map("unique_ips")
+  topReferers Json     @default("[]") @map("top_referers")
+  topBrowsers Json     @default("[]") @map("top_browsers")
+  topDevices  Json     @default("[]") @map("top_devices")
+  topCountries Json    @default("[]") @map("top_countries")
+
+  urlId String   @map("url_id")
+  url   ShortUrl @relation(fields: [urlId], references: [id], onDelete: Cascade)
+
+  @@unique([urlId, date])
+  @@index([urlId, date])
+  @@map("daily_stats")
+}
